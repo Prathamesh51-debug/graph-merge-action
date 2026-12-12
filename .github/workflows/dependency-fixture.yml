@@ -6,7 +6,7 @@ jobs:
     steps:
       - run: echo build
   summary:
-    needs: build
+    needs: retired-build
     runs-on: ubuntu-latest
     steps:
       - run: echo summary

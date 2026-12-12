@@ -2,10 +2,10 @@ version: '3'
 tasks:
   install-buf:
     vars:
-      BUF_VERSION: '1.65.0'
+      BUF_VERSION: '1.71.0'
     cmds:
       - echo installer fixture
   caller-target:
-    internal: false
+    internal: true
     cmds:
       - echo task fixture
