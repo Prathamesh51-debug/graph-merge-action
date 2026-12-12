@@ -1,0 +1,72 @@
+name: Verify Action from a separate repository
+on:
+  pull_request:
+    branches: [test/consumer]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare both Actions (${{ matrix.policy }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - policy: buf-version
+            task: install-buf
+            workflow: .github/workflows/buf-fixture.yml
+            source: ""
+          - policy: task-entry
+            task: caller-target
+            workflow: .github/workflows/task-fixture.yml
+            source: ""
+          - policy: source-syntax
+            task: ""
+            workflow: ""
+            source: tests/fixture.mjs
+          - policy: workflow-needs
+            task: ""
+            workflow: .github/workflows/dependency-fixture.yml
+            source: ""
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the exact GitHub merge candidate
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run the published Graph Merge Action
+        id: published
+        continue-on-error: true
+        uses: Prathamesh51-debug/GraphMerge@3fc9b24d014aa5beae2dc287d91414137856a9f4
+        with:
+          policy: ${{ matrix.policy }}
+          task: ${{ matrix.task }}
+          workflow: ${{ matrix.workflow }}
+          source: ${{ matrix.source }}
+      - name: Run the packaged release candidate
+        id: packaged
+        continue-on-error: true
+        uses: ./
+        with:
+          policy: ${{ matrix.policy }}
+          task: ${{ matrix.task }}
+          workflow: ${{ matrix.workflow }}
+          source: ${{ matrix.source }}
+      - name: Assert both Actions gave the expected outcome
+        if: ${{ always() }}
+        shell: bash
+        env:
+          PUBLISHED: ${{ steps.published.outcome }}
+          PACKAGED: ${{ steps.packaged.outcome }}
+        run: |
+          expected=$(tr -d '\r\n' < tests/expected-state.txt)
+          case "$expected" in
+            success|failure) ;;
+            *) echo "Unexpected test state: $expected"; exit 1 ;;
+          esac
+          printf 'Published: %s; packaged: %s; expected: %s\n' "$PUBLISHED" "$PACKAGED" "$expected"
+          test "$PUBLISHED" = "$expected" && test "$PACKAGED" = "$expected"

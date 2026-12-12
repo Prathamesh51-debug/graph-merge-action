@@ -1,0 +1,51 @@
+name: Graph Merge
+description: Diagnose workflow configuration and module syntax on GitHub's exact merge candidate.
+branding:
+  icon: git-merge
+  color: red
+inputs:
+  task:
+    description: Taskfile installer or root task to check.
+    required: false
+  workflow:
+    description: Workflow to review. Required for workflow-needs. Omit with task-entry to scan all workflows or with source-syntax to skip queue analysis.
+    required: false
+  source:
+    description: Repository-relative .mjs, .ts or .mts module to check with source-syntax.
+    required: false
+  policy:
+    description: buf-version, task-entry, source-syntax or workflow-needs.
+    default: buf-version
+  repository-path:
+    description: Path to the checked-out candidate repository.
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - name: Install Graph Merge and Relate
+      shell: bash
+      env:
+        GRAPH_MERGE_ACTION_PATH: ${{ github.action_path }}
+      run: bash -eo pipefail "$GRAPH_MERGE_ACTION_PATH/scripts/install-action.sh"
+    - name: Review the candidate
+      id: review
+      shell: bash
+      env:
+        GRAPH_MERGE_ACTION_PATH: ${{ github.action_path }}
+        GRAPH_MERGE_REPO: ${{ inputs.repository-path }}
+        GRAPH_MERGE_TASK: ${{ inputs.task }}
+        GRAPH_MERGE_WORKFLOW: ${{ inputs.workflow }}
+        GRAPH_MERGE_POLICY: ${{ inputs.policy }}
+        GRAPH_MERGE_SOURCE: ${{ inputs.source }}
+      run: |
+        case "$GITHUB_EVENT_NAME" in
+          pull_request|merge_group) ;;
+          *) echo "::error::Graph Merge requires a pull_request or merge_group event."; exit 2 ;;
+        esac
+        node "$GRAPH_MERGE_ACTION_PATH/src/check.mjs" "$GRAPH_MERGE_REPO" "$GITHUB_SHA" \
+          "$GRAPH_MERGE_TASK" "$GRAPH_MERGE_WORKFLOW" "$GRAPH_MERGE_POLICY" "$GRAPH_MERGE_SOURCE"
