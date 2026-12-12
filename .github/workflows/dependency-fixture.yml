@@ -1,0 +1,12 @@
+name: Workflow dependency fixture
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo build
+  summary:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo summary

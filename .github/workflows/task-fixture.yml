@@ -1,0 +1,7 @@
+name: Task entry fixture
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: task caller-target
